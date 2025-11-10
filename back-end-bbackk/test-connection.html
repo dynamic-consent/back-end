@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>백엔드 연결 테스트</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        h2 {
+            color: #555;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.pending {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .test-item {
+            margin: 10px 0;
+            padding: 10px;
+            border-left: 4px solid #007bff;
+            background-color: #f8f9fa;
+        }
+        .test-item.success {
+            border-left-color: #28a745;
+        }
+        .test-item.error {
+            border-left-color: #dc3545;
+        }
+        .result {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .config-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .config-item {
+            flex: 1;
+            min-width: 200px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔌 백엔드 연결 테스트</h1>
+        <div id="serverStatus" class="status pending">서버 상태 확인 중...</div>
+    </div>
+
+    <div class="container">
+        <h2>설정</h2>
+        <div class="config-section">
+            <div class="config-item">
+                <label for="baseUrl">API Base URL:</label>
+                <input type="text" id="baseUrl" value="http://localhost:8080/api/v1" placeholder="http://localhost:8080/api/v1">
+            </div>
+            <div class="config-item">
+                <label for="userId">사용자 ID:</label>
+                <input type="text" id="userId" value="test-user" placeholder="test-user">
+            </div>
+        </div>
+        <button onclick="checkServerStatus()">서버 상태 확인</button>
+    </div>
+
+    <div class="container">
+        <h2>API 엔드포인트 테스트</h2>
+        <button onclick="runAllTests()">전체 테스트 실행</button>
+        <button onclick="clearResults()">결과 지우기</button>
+        
+        <div id="testResults"></div>
+    </div>
+
+    <div class="container">
+        <h2>개별 API 테스트</h2>
+        <div class="test-item">
+            <strong>1. 공지사항 미리보기 (인증 불필요)</strong>
+            <button onclick="testNoticePreview()">테스트</button>
+            <div id="noticePreviewResult" class="result" style="display: none;"></div>
+        </div>
+
+        <div class="test-item">
+            <strong>2. 공지사항 목록 (인증 불필요)</strong>
+            <button onclick="testNotices()">테스트</button>
+            <div id="noticesResult" class="result" style="display: none;"></div>
+        </div>
+
+        <div class="test-item">
+            <strong>3. 홈 요약 (인증 필요)</strong>
+            <button onclick="testHomeSummary()">테스트</button>
+            <div id="homeSummaryResult" class="result" style="display: none;"></div>
+        </div>
+
+        <div class="test-item">
+            <strong>4. 홈 타임라인 (인증 필요)</strong>
+            <button onclick="testHomeTimeline()">테스트</button>
+            <div id="homeTimelineResult" class="result" style="display: none;"></div>
+        </div>
+
+        <div class="test-item">
+            <strong>5. 인증 확인 (인증 필요)</strong>
+            <button onclick="testAuthMe()">테스트</button>
+            <div id="authMeResult" class="result" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = () => document.getElementById('baseUrl').value;
+        const USER_ID = () => document.getElementById('userId').value;
+
+        function getHeaders(requireAuth = false) {
+            const headers = {
+                'Content-Type': 'application/json'
+            };
+            if (requireAuth) {
+                headers['X-UserId'] = USER_ID();
+            }
+            return headers;
+        }
+
+        function showResult(elementId, data, isError = false) {
+            const element = document.getElementById(elementId);
+            element.style.display = 'block';
+            element.textContent = typeof data === 'object' ? JSON.stringify(data, null, 2) : data;
+            element.className = `result ${isError ? 'error' : ''}`;
+        }
+
+        function addTestResult(testName, success, message) {
+            const resultsDiv = document.getElementById('testResults');
+            const testDiv = document.createElement('div');
+            testDiv.className = `test-item ${success ? 'success' : 'error'}`;
+            testDiv.innerHTML = `<strong>${testName}</strong>: ${message}`;
+            resultsDiv.appendChild(testDiv);
+        }
+
+        async function checkServerStatus() {
+            const statusDiv = document.getElementById('serverStatus');
+            statusDiv.className = 'status pending';
+            statusDiv.textContent = '서버 상태 확인 중...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL()}/notices:preview?limit=1`, {
+                    method: 'GET',
+                    headers: getHeaders(false)
+                });
+
+                if (response.ok) {
+                    statusDiv.className = 'status success';
+                    statusDiv.textContent = '✅ 서버가 정상적으로 실행 중입니다!';
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = `⚠️ 서버 응답 오류: ${response.status}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = `❌ 서버 연결 실패: ${error.message}`;
+            }
+        }
+
+        async function testNoticePreview() {
+            try {
+                const response = await fetch(`${API_BASE_URL()}/notices:preview?limit=3`, {
+                    method: 'GET',
+                    headers: getHeaders(false)
+                });
+                const data = await response.json();
+                showResult('noticePreviewResult', data, !response.ok);
+                addTestResult('공지사항 미리보기', response.ok, response.ok ? '성공' : `실패: ${response.status}`);
+            } catch (error) {
+                showResult('noticePreviewResult', { error: error.message }, true);
+                addTestResult('공지사항 미리보기', false, `오류: ${error.message}`);
+            }
+        }
+
+        async function testNotices() {
+            try {
+                const response = await fetch(`${API_BASE_URL()}/notices?page=0&size=10`, {
+                    method: 'GET',
+                    headers: getHeaders(false)
+                });
+                const data = await response.json();
+                showResult('noticesResult', data, !response.ok);
+                addTestResult('공지사항 목록', response.ok, response.ok ? '성공' : `실패: ${response.status}`);
+            } catch (error) {
+                showResult('noticesResult', { error: error.message }, true);
+                addTestResult('공지사항 목록', false, `오류: ${error.message}`);
+            }
+        }
+
+        async function testHomeSummary() {
+            try {
+                const response = await fetch(`${API_BASE_URL()}/home/summary`, {
+                    method: 'GET',
+                    headers: getHeaders(true)
+                });
+                const data = await response.json();
+                showResult('homeSummaryResult', data, !response.ok);
+                addTestResult('홈 요약', response.ok, response.ok ? '성공' : `실패: ${response.status}`);
+            } catch (error) {
+                showResult('homeSummaryResult', { error: error.message }, true);
+                addTestResult('홈 요약', false, `오류: ${error.message}`);
+            }
+        }
+
+        async function testHomeTimeline() {
+            try {
+                const response = await fetch(`${API_BASE_URL()}/home/timeline?limit=20`, {
+                    method: 'GET',
+                    headers: getHeaders(true)
+                });
+                const data = await response.json();
+                showResult('homeTimelineResult', data, !response.ok);
+                addTestResult('홈 타임라인', response.ok, response.ok ? '성공' : `실패: ${response.status}`);
+            } catch (error) {
+                showResult('homeTimelineResult', { error: error.message }, true);
+                addTestResult('홈 타임라인', false, `오류: ${error.message}`);
+            }
+        }
+
+        async function testAuthMe() {
+            try {
+                const response = await fetch(`${API_BASE_URL()}/auth/me`, {
+                    method: 'GET',
+                    headers: getHeaders(true)
+                });
+                const data = await response.json();
+                showResult('authMeResult', data, !response.ok);
+                addTestResult('인증 확인', response.ok, response.ok ? '성공' : `실패: ${response.status}`);
+            } catch (error) {
+                showResult('authMeResult', { error: error.message }, true);
+                addTestResult('인증 확인', false, `오류: ${error.message}`);
+            }
+        }
+
+        async function runAllTests() {
+            document.getElementById('testResults').innerHTML = '';
+            addTestResult('테스트 시작', true, '모든 테스트를 실행합니다...');
+            
+            await testNoticePreview();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testNotices();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testHomeSummary();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testHomeTimeline();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testAuthMe();
+            
+            addTestResult('테스트 완료', true, '모든 테스트가 완료되었습니다.');
+        }
+
+        function clearResults() {
+            document.getElementById('testResults').innerHTML = '';
+            const resultElements = document.querySelectorAll('.result');
+            resultElements.forEach(el => {
+                el.style.display = 'none';
+                el.textContent = '';
+            });
+        }
+
+        // 페이지 로드 시 서버 상태 확인
+        window.onload = function() {
+            setTimeout(checkServerStatus, 2000);
+        };
+    </script>
+</body>
+</html>
+
