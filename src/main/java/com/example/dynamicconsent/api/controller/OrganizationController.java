@@ -98,4 +98,21 @@ public class OrganizationController {
         List<CommonDTOs.ShareEdgeResponse> shares = organizationService.getOrganizationShares(orgId, userId);
         return ResponseEntity.ok(shares);
     }
+
+    @GetMapping("/{orgId}/consent-items")
+    @Operation(summary = "Company Detail with Consent Items", description = "Get company detail with all consent items and user's current consent status")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Success"),
+            @ApiResponse(responseCode = "404", description = "Organization not found"),
+            @ApiResponse(responseCode = "401", description = "Authentication Failed")
+    })
+    public ResponseEntity<CommonDTOs.CompanyDetailWithConsentItemsResponse> getCompanyDetailWithConsentItems(
+            @Parameter(description = "Organization ID", example = "GOOGLE")
+            @PathVariable String orgId,
+            Authentication authentication) {
+        String userId = authentication.getName();
+        return organizationService.getCompanyDetailWithConsentItems(orgId, userId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
 }

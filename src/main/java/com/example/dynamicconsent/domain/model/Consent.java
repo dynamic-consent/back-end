@@ -51,6 +51,9 @@ public class Consent extends BaseEntity {
     @Column
     private String revokeReason; // Revocation reason
 
+    @Column
+    private Boolean isMandatory = false; // 필수 동의 여부 (true: 필수, false: 선택)
+
     public User getUser() {
         return user;
     }
@@ -137,5 +140,13 @@ public class Consent extends BaseEntity {
 
     public void setRevokeReason(String revokeReason) {
         this.revokeReason = revokeReason;
+    }
+
+    public Boolean getIsMandatory() {
+        return isMandatory;
+    }
+
+    public void setIsMandatory(Boolean isMandatory) {
+        this.isMandatory = isMandatory;
     }
 }

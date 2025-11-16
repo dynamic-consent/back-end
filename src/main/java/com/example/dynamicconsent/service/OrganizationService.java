@@ -16,8 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import com.example.dynamicconsent.domain.repository.ConsentPurposeRepository;
+import com.example.dynamicconsent.domain.model.ConsentPurpose;
 
 @Service
 @Transactional(readOnly = true)
@@ -28,6 +31,9 @@ public class OrganizationService {
     
     @Autowired
     private ConsentRepository consentRepository;
+
+    @Autowired
+    private ConsentPurposeRepository consentPurposeRepository;
 
     public Page<CommonDTOs.OrganizationResponse> getOrganizations(String category, String query, int page, int size, String sort) {
         Sort sortObj = parseSort(sort);
@@ -120,6 +126,63 @@ public class OrganizationService {
                 consent.getSharedOrganizationCount(),
                 consent.getPurpose()
         );
+    }
+
+    /**
+     * 기업별 상세 화면 - 모든 동의 항목과 사용자의 현재 동의 상태 반환
+     * @param orgId 기업 ID
+     * @param userId 사용자 ID
+     * @return 기업 정보 및 동의 항목 목록
+     */
+    public Optional<CommonDTOs.CompanyDetailWithConsentItemsResponse> getCompanyDetailWithConsentItems(
+            String orgId, String userId) {
+        return organizationRepository.findByOrgId(orgId)
+                .map(org -> {
+                    // 동의 항목 템플릿 조회
+                    List<ConsentPurpose> consentPurposes = consentPurposeRepository.findByOrganizationOrgId(orgId);
+                    
+                    // 사용자의 현재 동의 상태 조회
+                    List<Consent> userConsents = consentRepository
+                            .findByUserIdAndOrgId(userId, orgId, null, Pageable.unpaged())
+                            .getContent();
+                    
+                    // purpose별 동의 상태 매핑
+                    Map<String, ConsentStatus> consentStatusMap = userConsents.stream()
+                            .collect(Collectors.toMap(
+                                    Consent::getPurpose,
+                                    Consent::getStatus,
+                                    (existing, replacement) -> existing
+                            ));
+                    
+                    // 동의 항목 응답 생성
+                    List<CommonDTOs.CompanyConsentItemResponse> consentItems = consentPurposes.stream()
+                            .map(cp -> new CommonDTOs.CompanyConsentItemResponse(
+                                    cp.getId(),
+                                    cp.getPurpose(),
+                                    cp.getIsMandatory(),
+                                    cp.getSensitivity(),
+                                    cp.getScopes(),
+                                    consentStatusMap.get(cp.getPurpose())
+                            ))
+                            .toList();
+                    
+                    return new CommonDTOs.CompanyDetailWithConsentItemsResponse(
+                            org.getOrgId(),
+                            org.getName(),
+                            org.getLegalName(),
+                            org.getCategory(),
+                            org.getDescription(),
+                            org.getWebsite(),
+                            org.getContactEmail(),
+                            org.getContactPhone(),
+                            org.getIsmsCertified(),
+                            org.getCertifications(),
+                            org.getPolicyUrl(),
+                            org.getLogoUrl(),
+                            org.getPolicyLastUpdated(),
+                            consentItems
+                    );
+                });
     }
 
     private Sort parseSort(String sort) {

@@ -81,6 +81,41 @@ public class HomeService {
             .toList();
     }
 
+    /**
+     * 최근 동의 변경 내역 조회
+     * @param userId 사용자 ID
+     * @param limit 조회 개수
+     * @return 최근 동의 변경 내역 리스트
+     */
+    public List<CommonDTOs.RecentHistoryResponse> getRecentConsentHistory(String userId, int limit) {
+        Pageable pageable = PageRequest.of(0, limit);
+        
+        var events = consentEventRepository.findByUserIdAndFilters(
+                userId, 
+                null, 
+                null, 
+                null, // 모든 이벤트 타입
+                pageable
+        );
+        
+        return events.getContent().stream()
+                .filter(event -> event.getType() == com.example.dynamicconsent.domain.model.enums.ConsentEventType.CREATED 
+                        || event.getType() == com.example.dynamicconsent.domain.model.enums.ConsentEventType.REVOKED)
+                .map(event -> {
+                    String status = event.getType() == com.example.dynamicconsent.domain.model.enums.ConsentEventType.CREATED 
+                            ? "동의함" : "철회함";
+                    
+                    return new CommonDTOs.RecentHistoryResponse(
+                            event.getCreatedAt(),
+                            event.getConsent().getOrganization().getName(),
+                            event.getConsent().getOrganization().getLogoUrl(),
+                            event.getConsent().getPurpose(),
+                            status
+                    );
+                })
+                .toList();
+    }
+
     private CommonDTOs.TimelineEventResponse toTimelineEventResponse(ConsentEvent event) {
         return new CommonDTOs.TimelineEventResponse(
             event.getId(),

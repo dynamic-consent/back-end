@@ -55,4 +55,19 @@ public class HomeController {
         List<CommonDTOs.TimelineEventResponse> timeline = homeService.getTimeline(userId, afterStr, limit);
         return ResponseEntity.ok(timeline);
     }
+
+    @GetMapping("/recent-history")
+    @Operation(summary = "Recent Consent History", description = "Get recent consent change history for home screen")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Success"),
+            @ApiResponse(responseCode = "401", description = "Authentication Failed")
+    })
+    public ResponseEntity<List<CommonDTOs.RecentHistoryResponse>> getRecentHistory(
+            @Parameter(description = "Number of items to return", example = "10")
+            @RequestParam(defaultValue = "10") int limit,
+            Authentication authentication) {
+        String userId = authentication.getName();
+        List<CommonDTOs.RecentHistoryResponse> recentHistory = homeService.getRecentConsentHistory(userId, limit);
+        return ResponseEntity.ok(recentHistory);
+    }
 }

@@ -31,15 +31,21 @@ public class ConsentService {
     private final ConsentEventRepository consentEventRepository;
     private final OrganizationRepository organizationRepository;
     private final UserService userService;
+    private final com.example.dynamicconsent.domain.repository.ConsentPurposeRepository consentPurposeRepository;
+    private final com.example.dynamicconsent.service.EmailService emailService;
 
     public ConsentService(ConsentRepository consentRepository,
                           ConsentEventRepository consentEventRepository,
                           OrganizationRepository organizationRepository,
-                          UserService userService) {
+                          UserService userService,
+                          com.example.dynamicconsent.domain.repository.ConsentPurposeRepository consentPurposeRepository,
+                          com.example.dynamicconsent.service.EmailService emailService) {
         this.consentRepository = consentRepository;
         this.consentEventRepository = consentEventRepository;
         this.organizationRepository = organizationRepository;
         this.userService = userService;
+        this.consentPurposeRepository = consentPurposeRepository;
+        this.emailService = emailService;
     }
 
     public CommonDTOs.ConsentDetailResponse getConsentDetail(Long consentId, String userId) {
@@ -210,6 +216,81 @@ public class ConsentService {
                 event.getCreatedAt(),                                     // occurredAt
                 event.getDetails() != null ? event.getDetails() : ""      // detail
         );
+    }
+
+    /**
+     * 동의 상태 변경 (동의/철회)
+     * @param userId 사용자 ID
+     * @param orgId 기업 ID
+     * @param purpose 동의 항목 이름
+     * @param status 변경할 상태 (ACTIVE: 동의, REVOKED: 철회)
+     * @return 변경된 Consent
+     */
+    @Transactional
+    public Consent updateConsentStatus(String userId, String orgId, String purpose, ConsentStatus status) {
+        User user = userService.getOrCreateUser(userId);
+        
+        // 기업 조회
+        Organization organization = organizationRepository.findByOrgId(orgId)
+                .orElseThrow(() -> new IllegalArgumentException("Organization not found: " + orgId));
+        
+        // 동의 항목 템플릿 조회
+        com.example.dynamicconsent.domain.model.ConsentPurpose consentPurpose = consentPurposeRepository
+                .findByOrganizationOrgIdAndPurpose(orgId, purpose)
+                .orElseThrow(() -> new IllegalArgumentException("Consent purpose not found: " + purpose));
+        
+        // 기존 동의 조회 또는 생성
+        Consent consent = consentRepository
+                .findByUserIdAndOrgIdAndPurpose(userId, orgId, purpose)
+                .orElseGet(() -> {
+                    Consent newConsent = new Consent();
+                    newConsent.setUser(user);
+                    newConsent.setOrganization(organization);
+                    newConsent.setPurpose(purpose);
+                    newConsent.setIsMandatory(consentPurpose.getIsMandatory());
+                    newConsent.setSensitivity(consentPurpose.getSensitivity());
+                    newConsent.setScopes(consentPurpose.getScopes());
+                    newConsent.setValidFrom(Instant.now());
+                    newConsent.setValidUntil(Instant.now().plusSeconds(365L * 24 * 60 * 60)); // 1년
+                    newConsent.setSharedOrganizationCount(0);
+                    return newConsent;
+                });
+        
+        // 상태 변경 이전 상태 저장
+        ConsentStatus previousStatus = consent.getStatus();
+        
+        // 상태 업데이트
+        consent.setStatus(status);
+        
+        if (status == ConsentStatus.REVOKED) {
+            consent.setRevokeReason("User revoked consent");
+        }
+        
+        consent = consentRepository.save(consent);
+        
+        // 이벤트 기록
+        String eventDetail = status == ConsentStatus.ACTIVE 
+                ? String.format("동의함: %s", purpose)
+                : String.format("철회함: %s", purpose);
+        
+        recordEvent(consent, 
+                status == ConsentStatus.ACTIVE ? ConsentEventType.CREATED : ConsentEventType.REVOKED, 
+                eventDetail, 
+                String.format("Previous status: %s", previousStatus));
+        
+        // 사용자 마지막 동의 변경 시간 업데이트
+        userService.updateLastConsentChange(userId);
+        
+        // 메일 발송
+        emailService.sendConsentChangeNotification(
+                organization.getContactEmail(),
+                organization.getName(),
+                user.getDisplayName() != null ? user.getDisplayName() : userId,
+                purpose,
+                status == ConsentStatus.ACTIVE ? "동의" : "철회"
+        );
+        
+        return consent;
     }
 
     private void recordEvent(Consent consent, ConsentEventType type, String details, String metadata) {

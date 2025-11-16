@@ -358,4 +358,46 @@ public class CommonDTOs {
             Map<String, Object> details, // 추가 세부 정보 (필드 오류 등)
             String requestId             // 요청 추적용 ID
     ) {}
+
+    // ==============================
+    // ===== Recent History ========
+    // ==============================
+
+    public record RecentHistoryResponse(
+            Instant changedAt,           // 변경 날짜
+            String organizationName,     // 기업 이름
+            String organizationLogoUrl,  // 기업 로고 URL
+            String consentPurpose,       // 동의 항목 명
+            String status                // 변경 상태 (동의함/철회함)
+    ) {}
+
+    // ==============================
+    // ===== Company Consent Item ==
+    // ==============================
+
+    public record CompanyConsentItemResponse(
+            Long consentPurposeId,       // 동의 항목 템플릿 ID
+            String purpose,              // 동의 항목 명
+            Boolean isMandatory,         // 필수 여부
+            DataSensitivity sensitivity, // 데이터 민감도
+            Set<ConsentScope> scopes,    // 스코프
+            ConsentStatus currentStatus  // 현재 사용자의 동의 상태 (null: 동의 안함)
+    ) {}
+
+    public record CompanyDetailWithConsentItemsResponse(
+            String orgId,
+            String name,
+            String legalName,
+            String category,
+            String description,
+            String website,
+            String contactEmail,
+            String contactPhone,
+            Boolean ismsCertified,
+            String certifications,
+            String policyUrl,
+            String logoUrl,
+            Instant policyLastUpdated,
+            List<CompanyConsentItemResponse> consentItems
+    ) {}
 }

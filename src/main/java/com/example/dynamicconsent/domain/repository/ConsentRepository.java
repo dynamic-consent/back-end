@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ConsentRepository extends JpaRepository<Consent, Long> {
@@ -46,4 +47,11 @@ public interface ConsentRepository extends JpaRepository<Consent, Long> {
 
     @Query("SELECT c FROM Consent c WHERE c.user.userId = :userId")
     Page<Consent> findByUserId(@Param("userId") String userId, Pageable pageable);
+
+    @Query("SELECT c FROM Consent c WHERE c.user.userId = :userId " +
+           "AND c.organization.orgId = :orgId " +
+           "AND c.purpose = :purpose")
+    Optional<Consent> findByUserIdAndOrgIdAndPurpose(@Param("userId") String userId,
+                                                      @Param("orgId") String orgId,
+                                                      @Param("purpose") String purpose);
 }

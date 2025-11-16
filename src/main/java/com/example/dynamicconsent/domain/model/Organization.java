@@ -41,6 +41,39 @@ public class Organization extends BaseEntity {
     @Column
     private Boolean isActive = true;
 
+    @Column(length = 500)
+    private String certifications; // Comma-separated certifications (e.g., "ISMS-P, ISO 27001, PCI DSS")
+
+    @Column
+    private String logoUrl; // Organization logo URL
+
+    @Column
+    private String legalName; // Legal entity name (법인명)
+
+    public String getLegalName() {
+        return legalName;
+    }
+
+    public void setLegalName(String legalName) {
+        this.legalName = legalName;
+    }
+
+    public String getCertifications() {
+        return certifications;
+    }
+
+    public void setCertifications(String certifications) {
+        this.certifications = certifications;
+    }
+
+    public String getLogoUrl() {
+        return logoUrl;
+    }
+
+    public void setLogoUrl(String logoUrl) {
+        this.logoUrl = logoUrl;
+    }
+
     public String getOrgId() {
         return orgId;
     }

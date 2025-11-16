@@ -225,4 +225,30 @@ public class ConsentController {
                 consentEventService.getConsentEventsByConsentId(consentId, page, size)
         );
     }
+
+    // ===========================
+    // ===== Update Consent Status =====
+    // ===========================
+
+    @PutMapping("/orgs/{orgId}/consents/{purpose}/status")
+    @Operation(summary = "Update Consent Status", description = "Update consent status (ACTIVE: 동의, REVOKED: 철회)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Success"),
+            @ApiResponse(responseCode = "400", description = "Bad Request"),
+            @ApiResponse(responseCode = "404", description = "Organization or Consent Purpose not found"),
+            @ApiResponse(responseCode = "401", description = "Authentication Failed")
+    })
+    public ResponseEntity<CommonDTOs.ConsentDetailResponse> updateConsentStatus(
+            @Parameter(description = "Organization ID", example = "GOOGLE")
+            @PathVariable String orgId,
+            @Parameter(description = "Consent Purpose", example = "Google 서비스 약관 동의")
+            @PathVariable String purpose,
+            @Parameter(description = "Consent Status", example = "ACTIVE")
+            @RequestParam com.example.dynamicconsent.domain.model.enums.ConsentStatus status,
+            Authentication authentication
+    ) {
+        String userId = authentication.getName();
+        com.example.dynamicconsent.domain.model.Consent consent = consentService.updateConsentStatus(userId, orgId, purpose, status);
+        return ResponseEntity.ok(consentService.getConsentDetail(consent.getId(), userId));
+    }
 }
